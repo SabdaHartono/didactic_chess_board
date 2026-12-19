@@ -16,7 +16,8 @@ Chess is essentially a board game with wooden pieces, but online chess games hav
 
  If you want to play chess using a real board when playing online or playing chess against the computer and want to make it yourself (DIY), then this project is suitable for you.
 
- MAKE IT SIMPLE
+MAKE IT SIMPLE
+ 
 We can use reed switch, hall effect sensor, light sensor(LDR), tactile switch ect to detect piece move on electronic chess board. Didactic chess board uses tactile switches, because it is the cheapest and easiest to program firmware.
 
 We avoid too much work in making a chess board. We do not make a chess board from scratch, but rather modify a wooden chess board available in the market, then turn it into an electronic chess board. This didactic chess board uses a Chinese-made wooden foldable chess board. We use a 29 cm chess board Chinese-made goods are now marketed almost worldwide. This makes it easy to find this 29 cm chess board. Even if we can't find one, we can make our own.
@@ -24,6 +25,7 @@ We avoid too much work in making a chess board. We do not make a chess board fro
 Assembling electronic components is much easier and the results are neater when the components are mounted on a PCB. Making your own PCB is not easy, fortunately now we can order PCBs online. The PCB for this project can be ordered from PCB-WAY, a PCB manufacturing company from China. We order the PCB online, then the company will ship the PCB to our home address. We will get a high-quality PCB at a competitive price. You don't need to send the files containing the required design first, because I have done that. Please contact the PCBway website to order the PCB for this project.
 
 MICROCONTROLLER
+
 I am using a development board made by LUATOS, which features an ESP32-C3 microcontroller. I chose the ESP32-C3 because it is the most cost-effective microcontroller for this project. In my home country, Indonesia, the LUATOS board is sold for IDR 40,000—approximately $2. It is an incredibly affordable price for such remarkable capabilities. The ESP32-C3 microcontroller can communicate via a USB port, as well as wirelessly through Bluetooth and Wi-Fi.
 
 Using the LUATOS board, one can implement numerous features for an electronic chessboard, including:
@@ -38,4 +40,5 @@ The didactic chessboard I have developed currently supports communication via US
 
 
 FIRWARE
+
 The firmware is built using the Arduino framework. For Bluetooth communication, I utilized an existing library called `vovagorodok_Arduino_Chess_ble`, while I wrote the code for USB communication myself.
