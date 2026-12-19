@@ -34,6 +34,7 @@
 # define data 21
 # define latch 20
 
+
 #ifdef BLE_CHESS_LOGS
 #ifndef ARDUINO_ARCH_ESP32
 extern "C" {
@@ -45,8 +46,12 @@ int _write(int fd, char *ptr, int len) {
 #endif
 #endif
 
+uint8_t _mode;
 
-extern void eboard_init(void);
+//extern void eboard_init(void);
+extern void cdc_init(void);
+extern void cek_buffer(void);
+void board_move_cdc(void);
 
 MyPeripheral peripheral{};
 
@@ -195,10 +200,10 @@ void draw_matrix(uint8_t from, uint8_t color, uint8_t* led_matrix){
       dest = move_list[i+1];
       rank = (dest & 0b00111000) >> 3;
       file = dest & 0b00000111;
-      Serial.print("rank: ");
-      Serial.print(rank);
-      Serial.print(" file: ");
-      Serial.println(file);
+      //Serial.print("rank: ");
+      //Serial.print(rank);
+      //Serial.print(" file: ");
+      //Serial.println(file);
 
       if (color == 0x20){
         led_matrix[rank] |= (128 >> file);
@@ -334,11 +339,15 @@ uint8_t scan_board(uint8_t color){
     return 64;
 }
 
+void chess_ble_init(void){
+  ArduinoBleChess.begin("Arduino Ble Chess", peripheral);
+}
+
 
 void setup() {
   Serial.begin(115200);
   //while (!Serial);
-  ArduinoBleChess.begin("Arduino Ble Chess", peripheral);
+  //ArduinoBleChess.begin("Arduino Ble Chess", peripheral);
 
   pinMode(buzzer, OUTPUT);
   pinMode(clock, OUTPUT);
@@ -359,13 +368,20 @@ void setup() {
   digitalWrite(buzzer, HIGH);
   delay(1000);
   digitalWrite(buzzer, LOW);
+  cdc_init();
+  _mode = 1;
 
-  eboard_init();
+  //eboard_init();
 }
 
-
-
 void loop() {
-  BLE.poll();
-  peripheral.checkPeripheralMove();
+  switch (_mode){
+    case 1:
+      cek_buffer();
+      board_move_cdc();
+      break;
+    case 2:
+      BLE.poll();
+      peripheral.checkPeripheralMove();
+  }
 }

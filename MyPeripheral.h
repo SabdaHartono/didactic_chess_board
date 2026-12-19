@@ -40,10 +40,10 @@ uint8_t move_list[300], board[64];
 uint8_t gilir, enpass, cast, king_w, king_b, fifty, peripheral_color, central_color;
 uint8_t old_move_to, old_move_from, old_captured;
 uint8_t old_movebit, old_fifty, old_enpass, old_cast;
-uint8_t _move_from, _move_to, _move_bit, _central_move_from, _central_move_to, _status, _orientation;
-uint8_t _buzzer_count, _board_mode;
+uint8_t InputFrom, InputTo, _move_bit, _central_move_from, _central_move_to, _status, _orientation;
+uint8_t _buzzer_count, _board_mode, selected_square;
 int  _running_led;
-bool end_game, _game_begin;
+bool end_game, _game_begin, wait_release;
 uint32_t _now, _time_limit;
 char _move_string[6];
 
@@ -142,18 +142,18 @@ void fen_to_board(const char* fen){
 
 void move_to_string(){
   int idx;
-  idx = _move_from & 0b00000111; //square to file conversion
+  idx = InputFrom & 0b00000111; //square to file conversion
   _move_string[0] = 'a' + idx;
 
-  idx = _move_from & 0b00111000; //square to rank conversion
+  idx = InputFrom & 0b00111000; //square to rank conversion
   idx = idx >> 3;
   idx = 7 - idx;
   _move_string[1] = '1' + idx;
 
-  idx = _move_to & 0b00000111; //square to file conversion
+  idx = InputTo & 0b00000111; //square to file conversion
   _move_string[2] = 'a' + idx;
 
-  idx = _move_to & 0b00111000; //square to rank conversion
+  idx = InputTo & 0b00111000; //square to rank conversion
   idx = idx >> 3;
   idx = 7 - idx;
   _move_string[3] = '1' + idx;
@@ -892,9 +892,8 @@ void select_option(uint8_t square){
     _status = 0;
     out_led(square, 0x20);
     digitalWrite(buzzer, HIGH);
-   delay(500);
-    shift_register(0xffff);
-    digitalWrite(buzzer, LOW);
+    _time_limit = millis() + 500;
+    _buzzer_count = 4;
   }
   else if (square == 0x37){
     _orientation = 0x20;
@@ -905,9 +904,8 @@ void select_option(uint8_t square){
     _status = 0;
     out_led(square, 0x20);
     digitalWrite(buzzer, HIGH);
-    delay(500);
-    shift_register(0xffff);
-    digitalWrite(buzzer, LOW);
+    _time_limit = millis() + 500;
+    _buzzer_count = 4;
   }
   else if (square == 0x2f){
     _board_mode = 3;
@@ -915,17 +913,15 @@ void select_option(uint8_t square){
 
     _status = 0;
     out_led(square, 0x20);
-   digitalWrite(buzzer, HIGH);
-    delay(500);
-    shift_register(0xffff);
-    digitalWrite(buzzer, LOW);
+    digitalWrite(buzzer, HIGH);
+    _time_limit = millis() + 500;
+    _buzzer_count = 4;
   }
 }
 
 void board_move(void){
-  static uint8_t selected_square;
   static uint8_t scan_counter = 20;
-  static bool wait_release = false, long_press = false, ilegal = false;
+  static bool long_press = false, ilegal = false;
   static uint32_t press_time;
   uint8_t square, file;
   int i;
@@ -933,15 +929,21 @@ void board_move(void){
   uint32_t now;
 
   //handling buzzer
+  now = millis();
+  if (_buzzer_count == 4){
+     if (now > _time_limit){
+      _buzzer_count = 0;
+      digitalWrite(buzzer, LOW);
+      shift_register(0xffff);
+    }
+  }
   if (_buzzer_count == 1){
-    now = millis();
     if (now > _time_limit){
       _buzzer_count = 0;
       digitalWrite(buzzer, LOW);
     }
   }
   else if (_buzzer_count == 3){
-    now = millis();
     if (now > _time_limit){
       _buzzer_count = 2;
       digitalWrite(buzzer, LOW);
@@ -949,7 +951,6 @@ void board_move(void){
     }
   }
   else if (_buzzer_count == 2){
-    now = millis();
     if (now > _time_limit){
       _buzzer_count = 1;
       digitalWrite(buzzer, HIGH);
@@ -981,8 +982,8 @@ void board_move(void){
     case 1: //scan for move-from in peripheral turn
       if (_board_mode == 3) { //play on the board
         if (scan_counter > 0){scan_counter--;}
-        if ((scan_counter == 0) && (_move_to != 64)){
-          out_led(_move_to, _orientation); //turn on led on last move
+        if ((scan_counter == 0) && (InputTo != 64)){
+          out_led(InputTo, _orientation); //turn on led on last move
           scan_counter = 20;
         }
       }
@@ -1032,19 +1033,21 @@ void board_move(void){
         Serial.print("pressed square(move from): ");
         Serial.println(square);
 
-        _move_from = square; //move legal, save move from
+        InputFrom = square; //move legal, save move from
         out_led(square, _orientation); //turn on led on square from
         wait_release = true;
         selected_square = square;
         _status = 2; //next state scan for move to
-        draw_matrix(_move_from, _orientation, led_moves);
+        draw_matrix(InputFrom, _orientation, led_moves);
         //debug
+        /*
         for (i = 0; i < 8; i++){
           Serial.print("led_moves rank: ");
           Serial.print(i);
           Serial.print(", ");
           Serial.println(led_moves[i]);
-        }
+        } 
+        */
         ilegal = false;
       }
       else { //
@@ -1061,7 +1064,7 @@ void board_move(void){
       press_time = millis() + 3000;
       break;
     case 2: ///scan for move-to in peripheral turn
-      out_led(_move_from, _orientation);
+      out_led(InputFrom, _orientation);
       square = scan_board(_orientation);
       if (ilegal && (square == 64)){display_matrix(led_moves, 10); square = scan_board(_orientation);}
       if (square == 64) {break; } //peripheral do not press any square
@@ -1070,7 +1073,7 @@ void board_move(void){
 
       found = false;
       for (i = 0; i < list_idx; i += 3){ //check if move to legal
-        if ((_move_from == move_list[i]) && (square == move_list[i+1])){
+        if ((InputFrom == move_list[i]) && (square == move_list[i+1])){
           found = true;
           _move_bit = move_list[i + 2];
           break;
@@ -1078,11 +1081,11 @@ void board_move(void){
       }
       
       if (found){ //legal move
-          _move_to = square; //move legal, save move from
-          make_move(_move_from, _move_to, _move_bit);
+          InputTo = square; //move legal, save move to
+          make_move(InputFrom, InputTo, _move_bit);
           move_gen();
           move_to_string();
-          out_led(_move_to, _orientation);
+          out_led(InputTo, _orientation);
           if (_board_mode == 3){
             _status = 1;
             scan_counter = 20;
@@ -1093,7 +1096,7 @@ void board_move(void){
             _status = 3; //next move-from from central
           }
       }
-      else if (_move_from == square){//cancel move
+      else if (InputFrom == square){//cancel move
         Serial.println("move from cancelled");
         wait_release = true;
         selected_square = 64;
@@ -1220,7 +1223,7 @@ void board_move(void){
         if (_running_led > 3){
           _running_led = 0;
           square = scan_board(0x20);
-          if (square != 64){ //press square, select option
+          if (square != 64){ //press any square
               wait_release = true;
               selected_square = 64;
               select_option(square);
@@ -1264,7 +1267,7 @@ public:
     digitalWrite(buzzer, LOW);
     sendPeripheralSync(BleChessString(fen));
     _status = 1;
-    _move_to = 64;
+    InputTo = 64;
 
     end_game = false;
     _game_begin = true;
@@ -1316,7 +1319,7 @@ public:
 
     piece = piece_sym(piece_letter);
     if (piece != 0){
-      board[_move_to] = piece;
+      board[InputTo] = piece;
       move_gen();
     }
     
